@@ -1,0 +1,12 @@
+name: astrbot_plugin_group_image_archive
+display_name: 群聊图片归档与去重
+desc: 自动保存所有群聊消息中的图片到指定目录，按天创建子文件夹归档，并通过 SHA-256 精确哈希与双感知哈希（dHash + pHash）实现多级去重
+version: v1.0.0
+author: user
+support_platforms:
+  - aiocqhttp
+  - telegram
+  - discord
+  - kook
+  - lark
+  - qq_official

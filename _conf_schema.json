@@ -1,0 +1,158 @@
+{
+  "enabled": {
+    "description": "启用群图片自动归档",
+    "type": "bool",
+    "default": true,
+    "hint": "关闭后将暂停监听和保存群消息图片"
+  },
+  "storage_dir": {
+    "description": "图片保存根目录",
+    "type": "string",
+    "default": "",
+    "hint": "留空时默认保存在插件数据目录下的 images 文件夹（data/plugin_data/astrbot_plugin_group_image_archive/images）；可填写任意本地绝对路径"
+  },
+  "subfolder_mode": {
+    "description": "每日子目录结构",
+    "type": "string",
+    "default": "date",
+    "options": ["date", "date_group", "group_date"],
+    "hint": "date：根目录/YYYY-MM-DD/；date_group：根目录/YYYY-MM-DD/群号/；group_date：根目录/群号/YYYY-MM-DD/"
+  },
+  "timezone": {
+    "description": "分日时区",
+    "type": "string",
+    "default": "Asia/Shanghai",
+    "hint": "用于决定每日子文件夹的日期切分时区（IANA 时区名，如 Asia/Shanghai）"
+  },
+  "dedup": {
+    "description": "去重设置",
+    "type": "object",
+    "hint": "两级去重：第一级为 SHA-256 精确字节去重，第二级为 dHash + pHash 双感知哈希近似去重（可识别群内转存/二次压缩/轻微缩放后的重复图）",
+    "items": {
+      "mode": {
+        "description": "去重模式",
+        "type": "string",
+        "default": "exact_and_perceptual",
+        "options": ["exact_and_perceptual", "exact_only", "off"],
+        "hint": "exact_and_perceptual：精确哈希 + 感知哈希双重去重；exact_only：仅 SHA-256 完全一致去重；off：关闭去重"
+      },
+      "scope": {
+        "description": "去重范围",
+        "type": "string",
+        "default": "global",
+        "options": ["global", "daily", "per_group"],
+        "hint": "global：跨天跨群全局去重；daily：仅在同一天内去重；per_group：仅在同一个群内去重"
+      },
+      "dhash_threshold": {
+        "description": "dHash 汉明距离阈值",
+        "type": "int",
+        "default": 6,
+        "hint": "0-64，越小越严格。默认 6，可稳定识别 JPEG 二次压缩与轻微缩放，同时避免误判"
+      },
+      "phash_threshold": {
+        "description": "pHash 汉明距离阈值",
+        "type": "int",
+        "default": 6,
+        "hint": "0-64，越小越严格。默认 6，需与 dHash 同时满足阈值且宽高比接近才会判定为近似重复"
+      },
+      "max_aspect_ratio_diff": {
+        "description": "最大宽高比误差",
+        "type": "float",
+        "default": 0.08,
+        "hint": "近似去重时的宽高比相对误差上限（默认 0.08 即 8%），防止长图与裁剪图误判为同一张图"
+      },
+      "resave_if_missing": {
+        "description": "本地文件缺失时重新保存",
+        "type": "bool",
+        "default": true,
+        "hint": "如果索引中存在记录但对应图片文件已被手动删除，遇到相同图片时是否重新保存到当天目录"
+      }
+    }
+  },
+  "filter": {
+    "description": "群聊与图片筛选设置",
+    "type": "object",
+    "hint": "支持按群白名单/黑名单、发送者黑名单、图片格式、动图与分辨率/大小进行精细筛选",
+    "items": {
+      "group_filter_mode": {
+        "description": "群聊过滤模式",
+        "type": "string",
+        "default": "all",
+        "options": ["all", "whitelist", "blacklist"],
+        "hint": "all：保存所有群的图片；whitelist：仅保存白名单群（且不在黑名单中）；blacklist：保存除黑名单群以外的所有群"
+      },
+      "whitelist_groups": {
+        "description": "白名单群号列表",
+        "type": "list",
+        "default": [],
+        "hint": "当过滤模式为 whitelist 时生效，仅保存这些群号发出的图片（也支持用 /imgarchive allow 指令快速添加）"
+      },
+      "blacklist_groups": {
+        "description": "黑名单群号列表",
+        "type": "list",
+        "default": [],
+        "hint": "当过滤模式为 blacklist 时排除这些群号；在 whitelist 模式下黑名单同样优先排除（也支持用 /imgarchive block 指令快速添加）"
+      },
+      "blacklist_senders": {
+        "description": "发送者黑名单（QQ/UID）",
+        "type": "list",
+        "default": [],
+        "hint": "忽略这些用户发送的图片（可用于屏蔽群内刷图机器人或特定成员）"
+      },
+      "ignore_self": {
+        "description": "忽略机器人自己发送的图片",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后不保存 Bot 自身发出的群图片"
+      },
+      "include_forwarded": {
+        "description": "提取合并转发消息中的图片",
+        "type": "bool",
+        "default": true,
+        "hint": "递归提取群内合并转发（Nodes/Node）里的图片"
+      },
+      "include_reply": {
+        "description": "提取引用回复中的图片",
+        "type": "bool",
+        "default": false,
+        "hint": "是否同时提取被引用消息（Reply）里携带的图片；默认关闭，因为原消息发出时通常已保存"
+      },
+      "skip_animated": {
+        "description": "跳过动图（GIF / 动态 WebP）",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后只保存静态图片，自动跳过多帧动图表情包"
+      },
+      "allowed_formats": {
+        "description": "允许保存的图片格式",
+        "type": "list",
+        "default": [],
+        "hint": "留空表示保存所有常见图片格式；若填写如 [\"jpg\", \"png\", \"webp\"] 则仅保存指定格式"
+      },
+      "min_file_bytes": {
+        "description": "最小文件大小（字节）",
+        "type": "int",
+        "default": 0,
+        "hint": "小于该字节数的图片将被跳过，0 表示不限制"
+      },
+      "max_file_bytes": {
+        "description": "最大文件大小（字节）",
+        "type": "int",
+        "default": 52428800,
+        "hint": "大于该字节数的图片将被跳过，默认 50MB，0 表示不限制"
+      },
+      "min_width": {
+        "description": "最小图片宽度（像素）",
+        "type": "int",
+        "default": 0,
+        "hint": "宽度小于该像素的图片将被跳过（可用于过滤极小表情），0 表示不限制"
+      },
+      "min_height": {
+        "description": "最小图片高度（像素）",
+        "type": "int",
+        "default": 0,
+        "hint": "高度小于该像素的图片将被跳过，0 表示不限制"
+      }
+    }
+  }
+}
